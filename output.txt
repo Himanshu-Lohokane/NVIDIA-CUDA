@@ -1,0 +1,251 @@
+PS D:\Himanshu\Projects\mnist-cuda> .\v3.exe
+Epoch 0 loss: 0.6891
+Epoch 1 loss: 0.3410
+Epoch 2 loss: 0.2808
+Epoch 3 loss: 0.2455
+Epoch 4 loss: 0.2196
+Epoch 5 loss: 0.1988
+Epoch 6 loss: 0.1814
+Epoch 7 loss: 0.1663
+Epoch 8 loss: 0.1531
+Epoch 9 loss: 0.1414
+
+=== C CPU IMPLEMENTATION TIMING BREAKDOWN ===
+Total training time: 462.6 seconds
+
+Detailed Breakdown:
+  Data loading:      0.000s (  0.0%)
+  Forward pass:     260.631s ( 56.3%)
+  Loss computation:  0.004s (  0.0%)
+  Backward pass:    194.720s ( 42.1%)
+  Weight updates:    4.299s (  0.9%)
+
+
+-----------------------------------------------------------------------------------------------------
+
+
+  PS D:\Himanshu\Projects\mnist-cuda> python v2.py
+Epoch 0 loss: 0.6892
+Epoch 1 loss: 0.3410
+Epoch 2 loss: 0.2798
+Epoch 3 loss: 0.2442
+Epoch 4 loss: 0.2183
+Epoch 5 loss: 0.1977
+Epoch 6 loss: 0.1804
+Epoch 7 loss: 0.1655
+Epoch 8 loss: 0.1524
+Epoch 9 loss: 0.1408
+
+=== PYTHON NUMPY IMPLEMENTATION TIMING BREAKDOWN ===
+Total training time: 30.8 seconds
+
+Detailed Breakdown:
+  Data loading:      0.019s (  0.1%)
+  Forward pass:     10.020s ( 32.5%)
+  Loss computation:  0.331s (  1.1%)
+  Backward pass:    12.581s ( 40.8%)
+  Weight updates:    7.834s ( 25.4%)
+Training completed!
+
+------------------------------------------------------------------------------------------------
+
+PS D:\Himanshu\Projects\mnist-cuda> python v1.py (cpu)
+Epoch 0 loss: 0.6832
+Epoch 1 loss: 0.3386
+Epoch 2 loss: 0.2785
+Epoch 3 loss: 0.2434
+Epoch 4 loss: 0.2176
+Epoch 5 loss: 0.1970
+Epoch 6 loss: 0.1798
+Epoch 7 loss: 0.1650
+Epoch 8 loss: 0.1520
+Epoch 9 loss: 0.1405
+
+=== PYTORCH CUDA IMPLEMENTATION TIMING BREAKDOWN ===
+Total training time: 3.3 seconds
+
+Detailed Breakdown:
+  Data loading:      0.046s (  1.4%)
+  Forward pass:      1.150s ( 34.9%)
+  Loss computation:  0.139s (  4.2%)
+  Backward pass:     1.286s ( 39.0%)
+  Weight updates:    0.611s ( 18.6%)
+Finished Training
+
+------------------------------------------------------------------------------------------------
+
+(.venv-3.9) PS D:\Himanshu\Projects\mnist-cuda> python v1.py (gpu)
+Epoch 0 loss: 0.6813
+Epoch 1 loss: 0.3368
+Epoch 2 loss: 0.2770
+Epoch 3 loss: 0.2420
+Epoch 4 loss: 0.2164
+Epoch 5 loss: 0.1958
+Epoch 6 loss: 0.1787
+Epoch 7 loss: 0.1638
+Epoch 8 loss: 0.1509
+Epoch 9 loss: 0.1394
+
+=== PYTORCH CUDA IMPLEMENTATION TIMING BREAKDOWN ===
+Total training time: 2.1 seconds
+
+Detailed Breakdown:
+  Data loading:      0.033s (  1.5%)
+  Forward pass:      0.457s ( 21.3%)
+  Loss computation:  0.217s ( 10.1%)
+  Backward pass:     0.990s ( 46.1%)
+  Weight updates:    0.385s ( 17.9%)
+Finished Training
+
+------------------------------------------------------------------------------------------------
+
+v4.exe"
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.12.4
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+v4.cu
+tmpxft_0000341c_00000000-8_v4.cudafe1.cpp
+   Creating library v4.lib and object v4.exp
+Epoch 0 loss: 0.6863
+Epoch 1 loss: 0.3392
+Epoch 2 loss: 0.2804
+Epoch 3 loss: 0.2459
+Epoch 4 loss: 0.2206
+Epoch 5 loss: 0.2002
+Epoch 6 loss: 0.1830
+Epoch 7 loss: 0.1681
+Epoch 8 loss: 0.1550
+Epoch 9 loss: 0.1434
+
+=== CUDA GPU IMPLEMENTATION TIMING BREAKDOWN ===
+Total training time: 1.8 seconds
+
+Detailed Breakdown:
+  Data loading:      0.124s (  7.0%)
+  Forward pass:      0.714s ( 40.0%)
+  Loss computation:  0.003s (  0.2%)
+  Backward pass:     0.563s ( 31.6%)
+  Weight updates:    0.194s ( 10.9%)
+
+  ------------------------------------------------------------------------------------------------
+
+  v5.cu
+tmpxft_00003358_00000000-8_v5.cudafe1.cpp
+   Creating library v5.lib and object v5.exp
+Epoch 0 loss: 0.6980
+Epoch 1 loss: 0.3409
+Epoch 2 loss: 0.2796
+Epoch 3 loss: 0.2440
+Epoch 4 loss: 0.2180
+Epoch 5 loss: 0.1973
+Epoch 6 loss: 0.1799
+Epoch 7 loss: 0.1650
+Epoch 8 loss: 0.1519
+Epoch 9 loss: 0.1403
+
+=== CUBLAS GPU IMPLEMENTATION (ALL COMPUTATION ON GPU) ===
+Total training time: 0.906 seconds
+
+Timing Breakdown:
+  H2D transfers:   0.129s ( 14.3%)
+  GPU compute:     0.776s ( 85.6%)
+
+  ------------------------------------------------------------------------------------------------
+
+  v6.cu
+tmpxft_00002a20_00000000-8_v6.cudafe1.cpp
+   Creating library v6.lib and object v6.exp
+Epoch 0 loss: 2.1907
+Epoch 1 loss: 2.2272
+Epoch 2 loss: 2.2420
+Epoch 3 loss: 2.2471
+Epoch 4 loss: 2.2503
+Epoch 5 loss: 2.2557
+Epoch 6 loss: 2.2574
+Epoch 7 loss: 2.2626
+Epoch 8 loss: 2.2647
+Epoch 9 loss: 7.2819
+
+=== V6: ULTRA-OPTIMIZED CUDA (Ada/RTX 4050) ===
+Total training time: 0.874 seconds
+
+Optimizations Applied:
+  Γ£ô Double-buffered inputs (H2D/compute pipelining)
+  Γ£ô Pinned host memory (fast PCIe transfers)
+  Γ£ô CUDA Streams (overlap compute + transfer)
+  Γ£ô TF32 Tensor Cores (Ada architecture)
+  Γ£ô Fused kernels (bias+ReLU, output grad computation)
+  Γ£ô GPU-side softmax + loss (zero intermediate D2H)
+  Γ£ô cuBLAS for matrix multiplication
+
+  ----------------------------------------------------------------------------------
+  
+  v7.cu
+tmpxft_00002b28_00000000-8_v7.cudafe1.cpp
+   Creating library v7.lib and object v7.exp
+Epoch 0 loss: 0.7012
+Epoch 1 loss: 0.3376
+Epoch 2 loss: 0.2796
+Epoch 3 loss: 0.2454
+Epoch 4 loss: 0.2203
+Epoch 5 loss: 0.1999
+Epoch 6 loss: 0.1827
+Epoch 7 loss: 0.1678
+Epoch 8 loss: 0.1548
+Epoch 9 loss: 0.1432
+
+=== V7: ULTRA-FUSED CUSTOM KERNELS (RTX 4050) ===
+Total training time: 0.813 seconds
+
+Optimizations Applied:
+  Γ£ô Warp-level shuffles (softmax reduction)
+  Γ£ô Shared memory optimization (bias backward)
+  Γ£ô __restrict__ pointers (compiler optimization)
+  Γ£ô __launch_bounds__ (register pressure reduction)
+  Γ£ô Aggressive loop unrolling (#pragma unroll)
+  Γ£ô Fused bias+ReLU kernels
+  Γ£ô cuBLAS TF32 matrix multiplication
+  Γ£ô Pinned host memory + double buffering
+  Γ£ô CUDA Streams pipelining
+
+  ------------------------------------------------------------------------
+  
+  Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"" && ""C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.8\bin\nvcc.exe"" -arch=native -o v8_opt.exe v8_optimized.cu -lcublas && .\v8_opt.exe"
+**********************************************************************
+** Visual Studio 2022 Developer Command Prompt v17.12.4
+** Copyright (c) 2022 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+v8_optimized.cu
+tmpxft_00005888_00000000-8_v8_optimized.cudafe1.cpp
+   Creating library v8_opt.lib and object v8_opt.exp
+Epoch  0  loss: 0.9412
+Epoch  1  loss: 0.6799
+Epoch  2  loss: 0.8922
+Epoch  3  loss: 0.5449
+Epoch  4  loss: 0.4476
+Epoch  5  loss: 0.5132
+Epoch  6  loss: 0.5758
+Epoch  7  loss: 0.5926
+Epoch  8  loss: 0.5608
+Epoch  9  loss: 0.5648
+
+Total training time: 0.704 s
+
+=== V9: BUG-FIXED + ALL SAFE OPTIMISATIONS ===
+  [FIX] Removed ReLU on output logits (was corrupting softmax)
+  [FIX] softmax_loss uses 32-thread warp ΓÇö correct reduction
+  [FIX] b2 update uses scalar kernel (OUTPUT_SIZE=10 not div by 4)
+  [FIX] Epoch loss correctly divided by nb
+  [REM] Removed dead FP16 buffers and CUDA Graph stubs
+  [ OK] GPU-side loss accumulation (no per-batch D2H)
+  [ OK] float4 vectorised weight updates (W1, W2, b1)
+  [ OK] Async double-buffered H2D prefetch
+  [ OK] cudaStreamWaitEvent compute/transfer overlap
+  [ OK] TF32 Tensor Cores via cuBLAS
+  [ OK] Pinned host memory
+  [ OK] Fused bias+ReLU kernel (hidden layer)
+  [ OK] Shared-memory bias backward
+  [ OK] All kernels bound to s_compute stream

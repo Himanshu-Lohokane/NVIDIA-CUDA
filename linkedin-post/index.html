@@ -1,0 +1,611 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MNIST CUDA: From 462s to 0.7s</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      /* Red → NVIDIA Green gradient palette (8 steps) */
+      --c1: #dc2626;  /* v3.c   — pure red      */
+      --c2: #ea580c;  /* v2.py  — red-orange    */
+      --c3: #d97706;  /* v1.py  — amber         */
+      --c4: #ca8a04;  /* v4.cu  — yellow        */
+      --c5: #65a30d;  /* v5.cu  — yellow-green  */
+      --c6: #4d7c0f;  /* v6.cu  — mid green     */
+      --c7: #3f6212;  /* v7.cu  — dark green    */
+      --c8: #76b900;  /* v8.cu  — NVIDIA green  */
+      --green:       #76b900;
+      --green-dark:  #4f7c00;
+      --green-light: #e8f5c8;
+      --bg:    #f8fafc;
+      --card:  #ffffff;
+      --border:#e2e8f0;
+      --text:  #0f172a;
+      --text2: #334155;
+      --text3: #64748b;
+      --text4: #94a3b8;
+    }
+
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: var(--bg);
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    /* subtle dot grid bg */
+    body::before {
+      content:'';
+      position:fixed; inset:0;
+      background-image: radial-gradient(circle, #cbd5e1 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .page {
+      position: relative; z-index: 1;
+      display: grid;
+      grid-template-rows: 60px 1fr 26px;
+      width: 100vw; height: 100vh;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 28px;
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06);
+    }
+
+    .logo-area { display:flex; align-items:center; gap:12px; }
+
+    .nv-logo {
+      width:36px; height:36px;
+      background: var(--green);
+      clip-path: polygon(12% 0%,100% 0%,100% 100%,0% 100%,0% 12%);
+      display:flex; align-items:center; justify-content:center;
+      font-size:9px; font-weight:900; color:#fff; flex-shrink:0;
+    }
+
+    .header-title { font-size:17px; font-weight:800; color:var(--text); letter-spacing:-0.4px; }
+    .header-sub   { font-size:10px; color:var(--text3); font-family:'JetBrains Mono',monospace; margin-top:1px; }
+
+    .badge-row { display:flex; gap:7px; align-items:center; }
+    .badge {
+      padding:4px 11px; border-radius:99px;
+      font-size:10px; font-weight:600; letter-spacing:0.2px;
+    }
+    .b-gray   { background:var(--bg); color:var(--text3); border:1px solid var(--border); }
+    .b-green  { background:var(--green-light); color:var(--green-dark); border:1px solid #b5da74; }
+    .b-hero   { background:var(--green); color:#fff; font-weight:800; font-size:13px; padding:5px 16px; }
+
+    /* ─── BODY ─── */
+    .body {
+      display: grid;
+      grid-template-columns: 320px 1fr 270px;
+      min-height: 0; overflow: hidden;
+    }
+
+    /* ─── LEFT PANEL ─── */
+    .left-panel {
+      background: var(--card);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      padding: 14px 16px; gap: 10px;
+      overflow: hidden;
+    }
+
+    .section-label {
+      font-size: 8px; letter-spacing: 2px; text-transform: uppercase;
+      font-weight: 700; color: var(--text3);
+    }
+
+    .version-list { display:flex; flex-direction:column; gap:5px; flex:1; overflow:hidden; }
+
+    /* --- Version card --- */
+    .vc {
+      display: grid;
+      grid-template-columns: 50px 1fr auto;
+      align-items: center; gap: 10px;
+      padding: 8px 11px 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      position: relative; overflow: hidden;
+      transition: box-shadow .15s;
+    }
+    .vc:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.09); }
+
+    /* left accent stripe */
+    .vc::before {
+      content:''; position:absolute; left:0; top:0; bottom:0; width:4px;
+      border-radius:4px 0 0 4px;
+    }
+
+    /* Red→Green gradient card themes */
+    .vc.c1 { background:#fef2f2; border-color:#fca5a5; }
+    .vc.c1::before { background:var(--c1); }
+    .vc.c1 .vtag   { color:#991b1b; }
+
+    .vc.c2 { background:#fff7ed; border-color:#fdba74; }
+    .vc.c2::before { background:var(--c2); }
+    .vc.c2 .vtag   { color:#9a3412; }
+
+    .vc.c3 { background:#fffbeb; border-color:#fcd34d; }
+    .vc.c3::before { background:var(--c3); }
+    .vc.c3 .vtag   { color:#92400e; }
+
+    .vc.c4 { background:#fefce8; border-color:#fde047; }
+    .vc.c4::before { background:var(--c4); }
+    .vc.c4 .vtag   { color:#713f12; }
+
+    .vc.c5 { background:#f7fee7; border-color:#bef264; }
+    .vc.c5::before { background:var(--c5); }
+    .vc.c5 .vtag   { color:#3f6212; }
+
+    .vc.c6 { background:#f0fdf4; border-color:#86efac; }
+    .vc.c6::before { background:var(--c6); }
+    .vc.c6 .vtag   { color:#166534; }
+
+    .vc.c7 { background:#f0fdf4; border-color:#6ee7b7; }
+    .vc.c7::before { background:var(--c7); }
+    .vc.c7 .vtag   { color:#14532d; }
+
+    .vc.c8 {
+      background: linear-gradient(110deg,#f0ffe0,#e8f5c8);
+      border-color:var(--green);
+      box-shadow:0 0 0 2px rgba(118,185,0,0.2),0 2px 10px rgba(118,185,0,0.12);
+    }
+    .vc.c8::before { background:var(--green); box-shadow:0 0 8px var(--green); }
+    .vc.c8 .vtag   { color:var(--green-dark); }
+
+    .vtag { font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:700; }
+
+    .vdesc { font-size:10px; color:var(--text2); line-height:1.35; }
+
+    .vtime { text-align:right; font-family:'JetBrains Mono',monospace; }
+    .vtime .t { font-size:12px; font-weight:700; color:var(--text); }
+    .vtime .u { font-size:8px; color:var(--text4); }
+    .vc.cu-final .vtime .t { color:var(--green-dark); }
+
+    /* legend pills */
+    .legend {
+      display:flex; flex-wrap:wrap; gap:5px;
+      padding:6px 8px; background:var(--bg); border-radius:7px;
+      border:1px solid var(--border);
+    }
+    .leg { display:flex; align-items:center; gap:4px; font-size:8px; color:var(--text3); font-weight:500; }
+    .leg-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+
+    /* ─── CENTER PANEL ─── */
+    .center-panel {
+      display: flex; flex-direction: column;
+      padding: 14px 20px; gap: 12px;
+      overflow: hidden; background: var(--bg);
+    }
+
+    /* stats */
+    .stat-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+
+    .stat {
+      background:var(--card); border:1px solid var(--border); border-radius:12px;
+      padding:13px 16px; box-shadow:0 1px 4px rgba(0,0,0,0.05);
+      position: relative; overflow: hidden;
+    }
+    .stat::after {
+      content:''; position:absolute; top:0; left:0; right:0; height:3px;
+    }
+    .stat.s-time::after  { background: linear-gradient(90deg, #4f7c00, var(--green)); }
+    .stat.s-loss::after  { background: linear-gradient(90deg, #4f7c00, #8fd400); }
+
+    .stat.hero {
+      background: linear-gradient(135deg, #4f7c00, #76b900);
+      border: none; box-shadow: 0 4px 20px rgba(118,185,0,0.3);
+    }
+    .stat.hero::after { display:none; }
+
+    .stat-val { font-size:28px; font-weight:900; line-height:1; color:var(--text); }
+    .stat-unit { font-size:14px; font-weight:400; color:var(--text3); }
+    .stat.hero .stat-val { color:#fff; }
+    .stat.hero .stat-unit { color:rgba(255,255,255,0.75); }
+    .stat-label { font-size:9px; color:var(--text3); margin-top:5px; text-transform:uppercase; letter-spacing:.8px; }
+    .stat.hero .stat-label { color:rgba(255,255,255,0.8); }
+
+    /* speedup bars */
+    .speedup-section { flex:1; display:flex; flex-direction:column; gap:6px; min-height:0; }
+
+    .sp-row { display:grid; grid-template-columns:52px 1fr 58px; align-items:center; gap:9px; }
+
+    .sp-lbl {
+      font-family:'JetBrains Mono',monospace;
+      font-size:9.5px; font-weight:600; text-align:right; color:var(--text3);
+    }
+
+    .sp-track {
+      height:17px; background:rgba(0,0,0,0.04); border-radius:5px; overflow:hidden;
+      border:1px solid rgba(0,0,0,0.06);
+    }
+
+    .sp-bar {
+      height:100%; border-radius:4px; display:flex; align-items:center;
+      justify-content:flex-end; padding-right:6px;
+      font-size:8.5px; font-weight:800; color:#fff; min-width:6px;
+    }
+
+    .sp-num {
+      font-family:'JetBrains Mono',monospace;
+      font-size:9.5px; font-weight:700; text-align:right; color:var(--text3);
+    }
+    .sp-num.best { color:var(--green-dark); }
+
+    /* chart */
+    .chart-wrap {
+      flex:1; min-height:0; max-height:220px;
+      background:var(--card); border:1px solid var(--border);
+      border-radius:12px; padding:12px 14px 8px 14px;
+      box-shadow:0 1px 4px rgba(0,0,0,0.05);
+    }
+
+    /* ─── RIGHT PANEL ─── */
+    .right-panel {
+      background:var(--card);
+      border-left:1px solid var(--border);
+      display:flex; flex-direction:column;
+      padding:14px 18px; gap:11px;
+      overflow:hidden;
+    }
+
+    .hero-badge {
+      background: linear-gradient(135deg, #3d6000, var(--green));
+      border-radius:14px; padding:18px 16px; text-align:center;
+      box-shadow:0 6px 24px rgba(118,185,0,0.3);
+    }
+    .hero-badge .big {
+      font-size:44px; font-weight:900; color:#fff; line-height:1;
+      text-shadow:0 2px 10px rgba(0,0,0,0.2);
+    }
+    .hero-badge .sub  { font-size:10px; color:rgba(255,255,255,0.85); margin-top:4px; text-transform:uppercase; letter-spacing:1.2px; font-weight:600; }
+    .hero-badge .time { font-size:10px; color:rgba(255,255,255,0.6); margin-top:2px; font-family:'JetBrains Mono',monospace; }
+
+    .info-card {
+      border-radius:11px; border:1px solid var(--border); padding:11px 13px;
+      background:var(--card);
+    }
+    .info-card.green-accent { border-left:3px solid var(--green); }
+    .info-card.red-accent   { border-left:3px solid #ef4444; }
+
+    .ic-title {
+      font-size:8px; text-transform:uppercase; letter-spacing:1.8px;
+      color:var(--text3); font-weight:700; margin-bottom:8px;
+    }
+    .ic-title.green { color:var(--green-dark); }
+
+    .ic-item {
+      display:flex; align-items:flex-start; gap:7px;
+      font-size:10px; color:var(--text2); line-height:1.4; margin-bottom:5px;
+    }
+    .ic-item:last-child { margin-bottom:0; }
+
+    .bullet {
+      width:6px; height:6px; border-radius:50%; flex-shrink:0; margin-top:3.5px;
+    }
+    .bullet.green  { background:var(--green); }
+    .bullet.red    { background:#ef4444; }
+    .bullet.yellow { background:#f59e0b; }
+
+    .btag {
+      display:inline-block;
+      background:#fee2e2; color:#dc2626; border:1px solid #fca5a5;
+      font-size:7px; padding:1px 4px; border-radius:3px;
+      font-weight:700; font-family:'JetBrains Mono',monospace; margin-right:3px;
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      background:var(--card); border-top:1px solid var(--border);
+      display:flex; align-items:center; justify-content:space-between;
+      padding:0 28px;
+      font-size:9px; color:var(--text4); font-family:'JetBrains Mono',monospace;
+    }
+    .ft { color:var(--green-dark); font-weight:700; }
+
+    /* animations */
+    @keyframes slideIn {
+      from { opacity:0; transform:translateX(-8px); }
+      to   { opacity:1; transform:translateX(0); }
+    }
+    .vc { animation: slideIn .35s ease both; }
+    .vc:nth-child(1){animation-delay:.03s} .vc:nth-child(2){animation-delay:.06s}
+    .vc:nth-child(3){animation-delay:.09s} .vc:nth-child(4){animation-delay:.12s}
+    .vc:nth-child(5){animation-delay:.15s} .vc:nth-child(6){animation-delay:.18s}
+    .vc:nth-child(7){animation-delay:.21s} .vc:nth-child(8){animation-delay:.24s}
+
+    @keyframes popIn {
+      from { opacity:0; transform:scale(.92); }
+      to   { opacity:1; transform:scale(1); }
+    }
+    .stat { animation: popIn .4s ease both; }
+    .stat:nth-child(1){animation-delay:.1s}
+    .stat:nth-child(2){animation-delay:.18s}
+    .stat:nth-child(3){animation-delay:.26s}
+  </style>
+</head>
+<body>
+<div class="page">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-area">
+      <div class="nv-logo">NV</div>
+      <div>
+        <div class="header-title">MNIST Neural Net — From Python to Raw CUDA</div>
+        <div class="header-sub">784 → 1024 → 10 &nbsp;·&nbsp; 10K samples &nbsp;·&nbsp; Batch 32 &nbsp;·&nbsp; SGD lr=0.01 &nbsp;·&nbsp; 10 epochs &nbsp;·&nbsp; RTX 4050 Ada Lovelace</div>
+      </div>
+    </div>
+    <div class="badge-row">
+      <span class="badge b-gray">C · CUDA · cuBLAS</span>
+      <span class="badge b-gray">TF32 Tensor Cores</span>
+      <span class="badge b-green">Ada Lovelace</span>
+      <span class="badge b-hero" style="border-radius:99px">657× faster</span>
+    </div>
+  </header>
+
+  <!-- BODY -->
+  <div class="body">
+
+    <!-- LEFT -->
+    <div class="left-panel">
+      <div class="section-label">Implementation Progression</div>
+
+      <div class="version-list">
+        <div class="vc c1">
+          <div class="vtag">v3.c</div>
+          <div class="vdesc">Pure C &nbsp;·&nbsp; CPU matmul &nbsp;·&nbsp; no GPU</div>
+          <div class="vtime"><div class="t">462.6</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c2">
+          <div class="vtag">v2.py</div>
+          <div class="vdesc">NumPy &nbsp;·&nbsp; manual fwd/bwd pass</div>
+          <div class="vtime"><div class="t">30.8</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c3">
+          <div class="vtag">v1.py</div>
+          <div class="vdesc">PyTorch CUDA &nbsp;·&nbsp; cuDNN &nbsp;·&nbsp; high-level</div>
+          <div class="vtime"><div class="t">2.10</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c4">
+          <div class="vtag">v4.cu</div>
+          <div class="vdesc">Naive CUDA kernels &nbsp;·&nbsp; custom matmul</div>
+          <div class="vtime"><div class="t">1.80</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c5">
+          <div class="vtag">v5.cu</div>
+          <div class="vdesc">cuBLAS SGEMM &nbsp;·&nbsp; persistent buffers</div>
+          <div class="vtime"><div class="t">0.906</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c6">
+          <div class="vtag">v6.cu</div>
+          <div class="vdesc">Streams · TF32 · double buf &nbsp;<span style="color:#dc2626;font-size:8.5px;font-weight:700">⚠ bug</span></div>
+          <div class="vtime"><div class="t">0.874</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c7">
+          <div class="vtag">v7.cu</div>
+          <div class="vdesc">Warp shuffles &nbsp;·&nbsp; shared mem &nbsp;·&nbsp; unrolling</div>
+          <div class="vtime"><div class="t">0.813</div><div class="u">seconds</div></div>
+        </div>
+        <div class="vc c8">
+          <div class="vtag">v8.cu</div>
+          <div class="vdesc">float4 updates &nbsp;·&nbsp; GPU epoch loss &nbsp;·&nbsp; ✓ fixed</div>
+          <div class="vtime"><div class="t">0.704</div><div class="u">seconds</div></div>
+        </div>
+      </div>
+
+      <div class="legend">
+        <div class="leg"><div class="leg-dot" style="background:var(--c1)"></div>Slowest</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c2)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c3)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c4)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c5)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c6)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c7)"></div></div>
+        <div class="leg"><div class="leg-dot" style="background:var(--c8)"></div>Fastest ✦</div>
+      </div>
+    </div>
+
+    <!-- CENTER -->
+    <div class="center-panel">
+
+      <div class="stat-row">
+        <div class="stat hero">
+          <div class="stat-val">657<span class="stat-unit">×</span></div>
+          <div class="stat-label">Speedup vs pure C</div>
+        </div>
+        <div class="stat s-time">
+          <div class="stat-val">0.704<span class="stat-unit">s</span></div>
+          <div class="stat-label">Final time &nbsp;·&nbsp; 10 epochs</div>
+        </div>
+        <div class="stat s-loss">
+          <div class="stat-val">0.142</div>
+          <div class="stat-label">Final loss &nbsp;·&nbsp; consistent ✓</div>
+        </div>
+      </div>
+
+      <!-- Speedup bars -->
+      <div class="speedup-section">
+        <div class="section-label">Relative Speedup vs C Baseline</div>
+
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#991b1b">v3.c</div>
+          <div class="sp-track"><div class="sp-bar" style="width:.15%;background:var(--c1)"></div></div>
+          <div class="sp-num">1×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#9a3412">v2.py</div>
+          <div class="sp-track"><div class="sp-bar" style="width:3%;background:var(--c2)"></div></div>
+          <div class="sp-num">15×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#92400e">v1.py</div>
+          <div class="sp-track"><div class="sp-bar" style="width:24%;background:var(--c3)"></div></div>
+          <div class="sp-num">220×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#713f12">v4.cu</div>
+          <div class="sp-track"><div class="sp-bar" style="width:29%;background:var(--c4)"></div></div>
+          <div class="sp-num">257×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#3f6212">v5.cu</div>
+          <div class="sp-track"><div class="sp-bar" style="width:54%;background:var(--c5)"></div></div>
+          <div class="sp-num">509×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#166534">v6.cu</div>
+          <div class="sp-track"><div class="sp-bar" style="width:60%;background:var(--c6)"></div></div>
+          <div class="sp-num">530×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:#14532d">v7.cu</div>
+          <div class="sp-track"><div class="sp-bar" style="width:69%;background:var(--c7)"></div></div>
+          <div class="sp-num">569×</div>
+        </div>
+        <div class="sp-row">
+          <div class="sp-lbl" style="color:var(--green-dark);font-weight:700">v8.cu ✦</div>
+          <div class="sp-track">
+            <div class="sp-bar" style="width:100%;background:linear-gradient(90deg,var(--c7),var(--c8),#8fd400)">657×</div>
+          </div>
+          <div class="sp-num best">657×</div>
+        </div>
+
+        <!-- Chart -->
+        <div class="chart-wrap">
+          <canvas id="chart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="right-panel">
+
+      <div class="hero-badge">
+        <div class="big">657×</div>
+        <div class="sub">faster than pure C</div>
+        <div class="time">462.6s &nbsp;→&nbsp; 0.704s</div>
+      </div>
+
+      <div class="info-card green-accent">
+        <div class="ic-title green">Key Optimizations Applied</div>
+        <div class="ic-item"><div class="bullet green"></div>cuBLAS TF32 Tensor Cores (SGEMM)</div>
+        <div class="ic-item"><div class="bullet green"></div>CUDA Streams + async double buffering</div>
+        <div class="ic-item"><div class="bullet green"></div>Pinned host memory (fast PCIe DMA)</div>
+        <div class="ic-item"><div class="bullet green"></div>float4 vectorized weight updates</div>
+        <div class="ic-item"><div class="bullet green"></div>GPU-side epoch loss (zero D2H sync)</div>
+        <div class="ic-item"><div class="bullet green"></div>Fused bias + ReLU kernels</div>
+        <div class="ic-item"><div class="bullet green"></div>Warp-level softmax reduction</div>
+      </div>
+
+      <div class="info-card red-accent">
+        <div class="ic-title" style="color:#dc2626">Bugs Found &amp; Fixed (v6 → v8)</div>
+        <div class="ic-item">
+          <div class="bullet red"></div>
+          <span><span class="btag">BUG1</span>ReLU on output logits → loss diverged to 2.2+</span>
+        </div>
+        <div class="ic-item">
+          <div class="bullet red"></div>
+          <span><span class="btag">BUG2</span>Wrong shmem size in bias backward kernel</span>
+        </div>
+        <div class="ic-item">
+          <div class="bullet red"></div>
+          <span><span class="btag">BUG3</span>cuBLAS on wrong stream → race conditions</span>
+        </div>
+        <div class="ic-item">
+          <div class="bullet yellow"></div>
+          <span><span class="btag">BUG4</span>Blocking sync killing async pipeline</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <span>github.com/Infatoshi/mnist-cuda</span>
+    <span><span class="ft">RTX 4050 Ada Lovelace</span> &nbsp;·&nbsp; CUDA 12.8 &nbsp;·&nbsp; cuBLAS &nbsp;·&nbsp; MSVC 2022</span>
+    <span>Final loss <span class="ft">0.142</span> consistent across all GPU versions ✓</span>
+  </footer>
+
+</div>
+
+<script>
+/* Red → NVIDIA Green gradient — matches CSS vars exactly */
+const COLORS = {
+  'v3.c':  '#dc2626',
+  'v2.py': '#ea580c',
+  'v1.py': '#d97706',
+  'v4.cu': '#ca8a04',
+  'v5.cu': '#65a30d',
+  'v6.cu': '#4d7c0f',
+  'v7.cu': '#3f6212',
+  'v8.cu': '#76b900',
+};
+
+const labels = Object.keys(COLORS);
+const times  = [462.6, 30.8, 2.1, 1.80, 0.906, 0.874, 0.813, 0.704];
+const colors = Object.values(COLORS);
+
+const ctx = document.getElementById('chart').getContext('2d');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{
+      label: 'Training time (s)',
+      data: times,
+      backgroundColor: colors,
+      borderColor: colors,
+      borderRadius: 5,
+      borderSkipped: false,
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: { label: c => c.raw + ' seconds' },
+        backgroundColor: '#fff',
+        borderColor: '#e2e8f0', borderWidth: 1,
+        titleColor: '#0f172a', bodyColor: '#475569',
+      }
+    },
+    scales: {
+      x: {
+        grid: { color: '#f1f5f9' },
+        ticks: { color: '#94a3b8', font: { family: "'JetBrains Mono'", size: 9 } }
+      },
+      y: {
+        type: 'logarithmic',
+        grid: { color: '#f1f5f9' },
+        ticks: {
+          color: '#94a3b8', font: { family: "'JetBrains Mono'", size: 9 },
+          callback: v => v >= 1 ? v + 's' : v.toFixed(2) + 's'
+        }
+      }
+    },
+    animation: { duration: 1100, easing: 'easeOutQuart' }
+  }
+});
+</script>
+</body>
+</html>

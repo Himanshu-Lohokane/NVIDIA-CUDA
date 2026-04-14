@@ -5,6 +5,22 @@
 #include <string.h>
 #include <cuda_runtime.h>
 #include <cublas_v2.h>
+#include <windows.h>
+
+// Windows timer
+LARGE_INTEGER g_freq;
+static void init_timer() {
+    if (!QueryPerformanceFrequency(&g_freq)) {
+        fprintf(stderr, "QueryPerformanceFrequency failed\n");
+        exit(1);
+    }
+}
+
+static LARGE_INTEGER get_time() {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t;
+}
 
 // Timing structure
 typedef struct {
@@ -42,8 +58,8 @@ typedef struct {
         } \
     } while(0)
 
-double get_time_diff(struct timespec start, struct timespec end) {
-    return (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1e9;
+double get_time_diff(LARGE_INTEGER start, LARGE_INTEGER end) {
+    return (double)(end.QuadPart - start.QuadPart) / g_freq.QuadPart;
 }
 
 typedef struct {
@@ -378,6 +394,7 @@ void free_nn_cuda(NeuralNetworkCUDA *nn) {
 }
 
 int main() {
+    init_timer();
     srand(12345); // Fixed seed for debugging
 
     float *train_data = (float *)malloc(TRAIN_SIZE * INPUT_SIZE * sizeof(float));
@@ -394,8 +411,8 @@ int main() {
     // Initialize CORRECTED timing stats
     TimingStats stats = {0};
     
-    struct timespec start, end, step_start, step_end;
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    LARGE_INTEGER start, end, step_start, step_end;
+    start = get_time();
 
     for (int epoch = 0; epoch < EPOCHS; epoch++) {
         float total_loss = 0.0f;
@@ -404,14 +421,14 @@ int main() {
             int *batch_labels = train_labels + batch * BATCH_SIZE;
 
             // === H2D Transfer: input data + labels ===
-            clock_gettime(CLOCK_MONOTONIC, &step_start);
+            step_start = get_time();
             CUDA_CHECK(cudaMemcpy(nn.d_input_batch, batch_input, BATCH_SIZE * INPUT_SIZE * sizeof(float), cudaMemcpyHostToDevice));
             CUDA_CHECK(cudaMemcpy(nn.d_labels, batch_labels, BATCH_SIZE * sizeof(int), cudaMemcpyHostToDevice));
-            clock_gettime(CLOCK_MONOTONIC, &step_end);
+            step_end = get_time();
             stats.memory_transfers += get_time_diff(step_start, step_end);
 
             // === ALL GPU COMPUTATION ===
-            clock_gettime(CLOCK_MONOTONIC, &step_start);
+            step_start = get_time();
 
             // Forward pass
             forward_pass_only(&nn, BATCH_SIZE);
@@ -426,13 +443,13 @@ int main() {
             // Weight updates
             update_weights_only(&nn, LEARNING_RATE);
 
-            clock_gettime(CLOCK_MONOTONIC, &step_end);
+            step_end = get_time();
             stats.gpu_compute += get_time_diff(step_start, step_end);
         }
         printf("Epoch %d loss: %.4f\n", epoch, total_loss / num_batches);
     }
 
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats.total_time = get_time_diff(start, end);
     
     printf("\n=== CUBLAS GPU IMPLEMENTATION (ALL COMPUTATION ON GPU) ===\n");

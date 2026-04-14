@@ -3,6 +3,7 @@
 #include <math.h>
 #include <time.h>
 #include <string.h>
+#include <windows.h>
 
 // Timing accumulator structure
 typedef struct {
@@ -24,9 +25,24 @@ typedef struct {
     double total_time;
 } TimingStats;
 
+// Windows timer
+LARGE_INTEGER g_freq;
+static void init_timer() {
+    if (!QueryPerformanceFrequency(&g_freq)) {
+        fprintf(stderr, "QueryPerformanceFrequency failed\n");
+        exit(1);
+    }
+}
+
+static LARGE_INTEGER get_time() {
+    LARGE_INTEGER t;
+    QueryPerformanceCounter(&t);
+    return t;
+}
+
 // Helper function to get time difference in seconds
-double get_time_diff(struct timespec start, struct timespec end) {
-    return (end.tv_sec - start.tv_sec) + (end.tv_nsec - start.tv_nsec) / 1e9;
+double get_time_diff(LARGE_INTEGER start, LARGE_INTEGER end) {
+    return (double)(end.QuadPart - start.QuadPart) / g_freq.QuadPart;
 }
 
 #define INPUT_SIZE 784
@@ -63,7 +79,7 @@ void load_data(const char *filename, float *data, int size) {
         exit(1);
     }
     fclose(file);
-}
+}   
 
 // load batch labels
 void load_labels(const char *filename, int *labels, int size) {
@@ -175,42 +191,42 @@ void bias_forward(float *x, float *bias, int batch_size, int size) {
 
 // Modified forward function with timing
 void forward_timed(NeuralNetwork *nn, float *input, float *hidden, float *output, int batch_size, TimingStats *stats) {
-    struct timespec start, end;
+    LARGE_INTEGER start, end;
     
     // Input to Hidden (X @ W1)
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     matmul_a_b(input, nn->weights1, hidden, batch_size, INPUT_SIZE, HIDDEN_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_matmul1 += get_time_diff(start, end);
     
     // Add bias1
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     bias_forward(hidden, nn->bias1, batch_size, HIDDEN_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_bias1 += get_time_diff(start, end);
     
     // Apply ReLU
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     relu_forward(hidden, batch_size * HIDDEN_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_relu += get_time_diff(start, end);
 
     // Hidden to Output (Hidden @ W2)
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     matmul_a_b(hidden, nn->weights2, output, batch_size, HIDDEN_SIZE, OUTPUT_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_matmul2 += get_time_diff(start, end);
 
     // Add bias2
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     bias_forward(output, nn->bias2, batch_size, OUTPUT_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_bias2 += get_time_diff(start, end);
     
     // Apply softmax
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     softmax(output, batch_size, OUTPUT_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->fwd_softmax += get_time_diff(start, end);
 }
 
@@ -276,7 +292,7 @@ void update_gradients(float *grad_weights, float *grad_bias, float *grad_layer, 
 
 // Backward pass function with timing
 void backward_timed(NeuralNetwork *nn, float *input, float *hidden, float *output, int *labels, int batch_size, TimingStats *stats) {
-    struct timespec start, end;
+    LARGE_INTEGER start, end;
     
     // Initialize gradients to zero
     zero_grad(nn->grad_weights1, HIDDEN_SIZE * INPUT_SIZE);
@@ -285,22 +301,22 @@ void backward_timed(NeuralNetwork *nn, float *input, float *hidden, float *outpu
     zero_grad(nn->grad_bias2, OUTPUT_SIZE);
 
     // Compute gradients for output layer
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     float *grad_output = malloc(batch_size * OUTPUT_SIZE * sizeof(float));
     compute_output_gradients(grad_output, output, labels, batch_size);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_output_grad += get_time_diff(start, end);
 
     // Update gradients for weights2 (W2.grad = grad_output.T @ hidden)
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     matmul_at_b(hidden, grad_output, nn->grad_weights2, batch_size, HIDDEN_SIZE, OUTPUT_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_matmul2 += get_time_diff(start, end);
 
     // Update gradients for bias2
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     bias_backward(nn->grad_bias2, grad_output, batch_size, OUTPUT_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_bias2 += get_time_diff(start, end);
 
     // Compute dX2 (gradient of loss w.r.t. input of second layer)
@@ -310,24 +326,24 @@ void backward_timed(NeuralNetwork *nn, float *input, float *hidden, float *outpu
     matmul_a_bt(grad_output, nn->weights2, dX2, batch_size, OUTPUT_SIZE, HIDDEN_SIZE);
 
     // Compute d_ReLU_out (element-wise multiplication with ReLU derivative)
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     float *d_ReLU_out = malloc(batch_size * HIDDEN_SIZE * sizeof(float));
     for (int i = 0; i < batch_size * HIDDEN_SIZE; i++) {
         d_ReLU_out[i] = dX2[i] * (hidden[i] > 0);
     }
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_relu += get_time_diff(start, end);
     
     // Update gradients for weights1 (W1.grad = d_ReLU_out.T @ input)
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     matmul_at_b(input, d_ReLU_out, nn->grad_weights1, batch_size, INPUT_SIZE, HIDDEN_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_matmul1 += get_time_diff(start, end);
 
     // Update gradients for bias1
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     bias_backward(nn->grad_bias1, d_ReLU_out, batch_size, HIDDEN_SIZE);
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->bwd_bias1 += get_time_diff(start, end);
 
     // Free allocated memory
@@ -338,9 +354,9 @@ void backward_timed(NeuralNetwork *nn, float *input, float *hidden, float *outpu
 
 // gradient descent step with timing
 void update_weights_timed(NeuralNetwork *nn, TimingStats *stats) {
-    struct timespec start, end;
+    LARGE_INTEGER start, end;
     
-    clock_gettime(CLOCK_MONOTONIC, &start);
+    start = get_time();
     for (int i = 0; i < HIDDEN_SIZE * INPUT_SIZE; i++) {
         nn->weights1[i] -= LEARNING_RATE * nn->grad_weights1[i];
     }
@@ -353,7 +369,7 @@ void update_weights_timed(NeuralNetwork *nn, TimingStats *stats) {
     for (int i = 0; i < OUTPUT_SIZE; i++) {
         nn->bias2[i] -= LEARNING_RATE * nn->grad_bias2[i];
     }
-    clock_gettime(CLOCK_MONOTONIC, &end);
+    end = get_time();
     stats->weight_updates += get_time_diff(start, end);
 }
 
@@ -368,8 +384,8 @@ void train_timed(NeuralNetwork *nn, float *X_train, int *y_train) {
     TimingStats stats = {0};
     
     // Start total timing
-    struct timespec total_start, total_end, step_start, step_end;
-    clock_gettime(CLOCK_MONOTONIC, &total_start);
+    LARGE_INTEGER total_start, total_end, step_start, step_end;
+    total_start = get_time();
 
     for (int epoch = 0; epoch < EPOCHS; epoch++) {
         float total_loss = 0.0f;
@@ -378,20 +394,20 @@ void train_timed(NeuralNetwork *nn, float *X_train, int *y_train) {
             int start_idx = batch * BATCH_SIZE;
             
             // Data loading timing (minimal since data is already in memory)
-            clock_gettime(CLOCK_MONOTONIC, &step_start);
+            step_start = get_time();
             float *batch_input = &X_train[start_idx * INPUT_SIZE];
             int *batch_labels = &y_train[start_idx];
-            clock_gettime(CLOCK_MONOTONIC, &step_end);
+            step_end = get_time();
             stats.data_loading += get_time_diff(step_start, step_end);
             
             // Forward pass with timing
             forward_timed(nn, batch_input, hidden, output, BATCH_SIZE, &stats);
 
             // Cross entropy loss timing  
-            clock_gettime(CLOCK_MONOTONIC, &step_start);
+            step_start = get_time();
             float loss = cross_entropy_loss(output, batch_labels, BATCH_SIZE);
             total_loss += loss;
-            clock_gettime(CLOCK_MONOTONIC, &step_end);
+            step_end = get_time();
             stats.cross_entropy += get_time_diff(step_start, step_end);
 
             // Backward pass with timing
@@ -405,7 +421,7 @@ void train_timed(NeuralNetwork *nn, float *X_train, int *y_train) {
     }
     
     // End total timing
-    clock_gettime(CLOCK_MONOTONIC, &total_end);
+    total_end = get_time();
     stats.total_time = get_time_diff(total_start, total_end);
     
     // Print detailed timing breakdown
@@ -448,6 +464,7 @@ void initialize_neural_network(NeuralNetwork *nn) {
 }
 
 int main() {
+    init_timer();  // Initialize Windows performance counter
     srand(time(NULL));  // Random seed for natural variance
 
     NeuralNetwork nn;

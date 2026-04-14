@@ -144,22 +144,6 @@ nvcc -arch=native -o v6 v6.cu -lcublas && ./v6          # Fully optimized
 nvcc -arch=native -o v7 v7.cu -lcublas && ./v7          # Custom fused GEMM (educational)
 nvcc -arch=native -o v8 v8.cu -lcublas && ./v8          # Pure FP16
 ```
-
-## Performance Comparison
-
-Measured on RTX 3090 (Ampere architecture):
-
-| Version | Implementation | Time | Speedup vs v3 | Final Loss |
-|---------|----------------|------|---------------|------------|
-| v1.py   | PyTorch CUDA   | ~0.5s | ~180x | 0.142 |
-| v2.py   | NumPy CPU      | ~12s | ~8x | 0.142 |
-| v3.c    | C CPU          | 90.6s | 1x (baseline) | 0.142 |
-| v4.cu   | Naive CUDA     | 0.9s | 100x | 0.142 |
-| v5.cu   | cuBLAS         | 0.4s | 225x | 0.142 |
-| v6.cu   | TF32 Optimized | 0.3s | 300x | 0.142 |
-| v7.cu   | Fused GEMM     | 0.6s | 150x | 0.143 |
-| v8.cu   | Pure FP16      | **0.3s** | **300x** | 0.145 |
-
 ### Timing Breakdown Analysis
 
 Each implementation provides detailed timing breakdowns:

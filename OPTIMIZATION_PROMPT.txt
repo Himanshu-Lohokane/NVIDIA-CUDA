@@ -1,0 +1,92 @@
+AGGRESSIVE GPU OPTIMIZATION PROMPT FOR RTX 4050
+
+---
+
+## CONTEXT
+
+I have a CUDA training loop implementation (v7.cu) for MNIST classification that currently achieves 0.813 seconds for 10 epochs of SGD training on a batch size of 32. The code uses:
+- cuBLAS for matrix multiplication with TF32 enabled
+- Custom CUDA kernels with warp-level shuffles for softmax
+- Shared memory optimization in bias backward
+- __launch_bounds__ for register pressure
+- Loop unrolling (#pragma unroll 4)
+- Pinned host memory + double buffering
+- CUDA Streams for H2D/compute pipelining
+
+**Hardware Target: NVIDIA RTX 4050 (Ada architecture, 2560 CUDA cores, 96 SMs, 128 Tensor Cores per SM)**
+
+---
+
+## GOAL
+
+**AGGRESSIVELY improve this code for maximum performance on RTX 4050.** We are NOT constrained by code maintainability, simplicity, or portability. We want raw speed. Find every possible optimization, no matter how unconventional or aggressive.
+
+---
+
+## SPECIFIC REQUIREMENTS
+
+1. **Analyze the code for bottlenecks** in the context of Ada GPU architecture
+2. **Propose RADICAL optimizations**, not just incremental tweaks:
+   - Memory access patterns: are we coalescing effectively? Can we use vectorized loads?
+   - Register usage: can we reduce it further to increase occupancy?
+   - Tensor Core utilization: are we using Tensor Cores optimally in custom kernels?
+   - Bank conflicts in shared memory: any opportunities here?
+   - Kernel launch overhead: can we fuse more operations?
+   - Data movement: any redundant D2H/H2D transfers?
+   - Async compute opportunities: can we overlap kernels across streams?
+
+3. **Explore advanced techniques:**
+   - Quantization (FP16, TF32, INT8) without losing convergence
+   - Asynchronous gradient accumulation
+   - Kernel graph capture (CUDA graphs)
+   - Persistent kernels (long-running kernels that process multiple batches)
+   - Cooperative task scheduling
+   - Mixed-precision training with adaptive loss scaling
+   - Block-level synchronization patterns
+   - Template-based kernel specialization for fixed dimensions
+   - L1/L2 cache tuning via cudaFuncSetCacheConfig
+
+4. **Tensor Core exploitation:**
+   - Can custom kernels leverage Tensor Cores for the softmax?
+   - Should we tile the batch/output dimension differently to hit Tensor Cores?
+   - Can we use float32 accumulate + TF32 compute mode more aggressively?
+
+5. **Memory bandwidth optimization:**
+   - Are we leaving GPU memory bandwidth on the table?
+   - Can we compress activations or use gradient compression?
+   - Should we use texture memory for read-only weight access?
+   - Can we reduce precision in intermediate activations?
+
+6. **Algorithmic changes:**
+   - Can we change the training algorithm (e.g., gradient checkpointing, mixed precision schedules)?
+   - Should we batch multiple forward passes before a backward pass?
+   - Can we use block-sparse operations?
+
+---
+
+## THE CODE
+
+[INSERT v7.cu CODE HERE]
+
+---
+
+## DELIVERABLES
+
+Provide:
+1. **Bottleneck Analysis**: What is currently the slowest part?
+2. **Top 5 Aggressive Optimizations**: Ranked by expected performance gain
+3. **Implementation Guidance**: How to implement each (pseudocode or specific CUDA patterns)
+4. **Risk Assessment**: Which optimizations might hurt accuracy? How to mitigate?
+5. **Expected Performance**: Conservative vs. optimistic speedup estimate
+
+Be specific about:
+- Exact kernel modifications needed
+- CUDA API calls required
+- Potential register/memory trade-offs
+- Whether the optimization is Ada-specific or general
+
+---
+
+## TONE
+
+Go HARD on this. Suggest crazy ideas. Don't hold back. If it might be 5% faster, mention it. We'll evaluate and implement the best ideas. Think like a high-performance computing engineer who has unlimited time to optimize for a single GPU model.
